@@ -30,11 +30,11 @@
 //   NSOS_APPROVAL_POLL     poll interval in ms (default 1500)
 //   NSOS_APPROVAL_TIMEOUT  give-up timeout in ms (default 1680000 ≈ 28 min)
 
-const NSOS_URL = (process.env.CLAUDE_PLUGIN_OPTION_NSOS_URL ?? "http://localhost:32999").replace(
+const NSOS_URL = (process.env.NSOS_URL ?? process.env.CLAUDE_PLUGIN_OPTION_NSOS_URL ?? "http://localhost:32999").replace(
 	/\/$/,
 	"",
 );
-const NSOS_API_KEY = process.env.CLAUDE_PLUGIN_OPTION_NSOS_API_KEY ?? "";
+const NSOS_API_KEY = process.env.NSOS_API_KEY ?? process.env.CLAUDE_PLUGIN_OPTION_NSOS_API_KEY ?? "";
 const APPROVAL = (process.env.NSOS_APPROVAL ?? "on").toLowerCase();
 const POLL = Number(process.env.NSOS_APPROVAL_POLL ?? "1500");
 const TIMEOUT = Number(process.env.NSOS_APPROVAL_TIMEOUT ?? String(28 * 60 * 1000));
@@ -137,7 +137,7 @@ async function main() {
 
 	// Poll until the operator resolves it in the WebUI (or we time out).
 	const deadline = Date.now() + TIMEOUT;
-	for (;;) {
+	for (; ;) {
 		if (Date.now() > deadline) {
 			// Safe default on timeout: deny.
 			if (event === "PermissionRequest") decidePermission("deny");
@@ -162,8 +162,7 @@ async function main() {
 		}
 		// PreToolUse / AskUserQuestion: hand the operator's answer to Claude.
 		answerQuestion(
-			`The NSOS operator answered: ${
-				data.answer ?? data.reason ?? "(no answer)"
+			`The NSOS operator answered: ${data.answer ?? data.reason ?? "(no answer)"
 			}. Use this answer and continue — do not call AskUserQuestion again.`,
 		);
 	}
