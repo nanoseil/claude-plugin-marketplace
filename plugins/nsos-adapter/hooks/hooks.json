@@ -1,0 +1,33 @@
+{
+  "description": "Route Claude Code tool-permission approvals (PermissionRequest) and AskUserQuestion prompts (PreToolUse) to the NSOS WebUI so a remote operator can approve/deny tool calls and answer questions. Defers to the normal flow if NSOS is unreachable or disabled (NSOS_APPROVAL=off).",
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|mcp__nsos__file_write|mcp__nsos__file_edit|mcp__nsos__index_add|mcp__nsos__index_delete",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/nsos-approval.mjs"],
+            "timeout": 1800,
+            "statusMessage": "Waiting for NSOS operator approval…"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/nsos-approval.mjs"],
+            "timeout": 1800,
+            "statusMessage": "Waiting for NSOS operator answer…"
+          }
+        ]
+      }
+    ]
+  }
+}

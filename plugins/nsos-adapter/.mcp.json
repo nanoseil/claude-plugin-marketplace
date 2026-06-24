@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "nsos": {
+      "type": "http",
+      "url": "${user_config.NSOS_URL}/mcp",
+      "headers": {
+        "Authorization": "Bearer ${user_config.NSOS_API_KEY}"
+      }
+    },
+    "nsos-channel": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/channel/nsos-channel.mjs"
+      ],
+      "env": {
+        "NSOS_URL": "${user_config.NSOS_URL}",
+        "NSOS_API_KEY": "${user_config.NSOS_API_KEY}"
+      }
+    }
+  }
+}

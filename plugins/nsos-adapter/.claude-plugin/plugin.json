@@ -1,0 +1,23 @@
+{
+    "name": "nsos",
+    "description": "Connect your agent to Nanoseil Operating System — file storage, semantic search, and canvas UI dispatch.",
+    "version": "0.1.0",
+    "author": {
+        "name": "Nanoseil",
+        "email": "m@nanoseil.com"
+    },
+    "userConfig": {
+    "NSOS_URL": {
+      "type": "string",
+      "title": "API endpoint",
+      "description": "Your team's API endpoint",
+      "default": "https://nsos.nanoseil.com"
+    },
+    "NSOS_API_KEY": {
+      "type": "string",
+      "title": "API token",
+      "description": "API authentication token",
+      "sensitive": true
+    }
+  }
+}

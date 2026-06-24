@@ -1,0 +1,13 @@
+{
+  "name": "nanoseil",
+  "owner": {
+    "name": "Nanoseil"
+  },
+  "plugins": [
+    {
+      "name": "nsos",
+      "source": "./plugins/nsos-adapter",
+      "description": "Nanoseil Operatng System adapter for Claude"
+    }
+  ]}
+
