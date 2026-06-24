@@ -25,16 +25,17 @@
 //
 // Config (env, shared with the plugin's .mcp.json):
 //   NSOS_URL               base URL of the NSOS worker (default http://localhost:32999)
-//   NSOS_API_KEY           agent API key issued in the NSOS WebUI (required)
+//   NSOS_API_KEY           optional explicit key; otherwise the nsid identity is used
 //   NSOS_APPROVAL          "off"/"0"/"false"/"no" disables routing (default on)
 //   NSOS_APPROVAL_POLL     poll interval in ms (default 1500)
 //   NSOS_APPROVAL_TIMEOUT  give-up timeout in ms (default 1680000 ≈ 28 min)
+
+import { resolveApiKey } from "../lib/identity.mjs";
 
 const NSOS_URL = (process.env.NSOS_URL ?? process.env.CLAUDE_PLUGIN_OPTION_NSOS_URL ?? "http://localhost:32999").replace(
 	/\/$/,
 	"",
 );
-const NSOS_API_KEY = process.env.NSOS_API_KEY ?? process.env.CLAUDE_PLUGIN_OPTION_NSOS_API_KEY ?? "";
 const APPROVAL = (process.env.NSOS_APPROVAL ?? "on").toLowerCase();
 const POLL = Number(process.env.NSOS_APPROVAL_POLL ?? "1500");
 const TIMEOUT = Number(process.env.NSOS_APPROVAL_TIMEOUT ?? String(28 * 60 * 1000));
@@ -86,9 +87,8 @@ function summarize(tool, inp) {
 }
 
 async function main() {
-	// Disabled or unconfigured → never block Claude.
+	// Disabled → never block Claude.
 	if (["off", "0", "false", "no"].includes(APPROVAL)) defer();
-	if (!NSOS_API_KEY) defer();
 
 	let input;
 	try {
@@ -98,11 +98,16 @@ async function main() {
 		return;
 	}
 
+	// Resolve the agent's NSOS credential (nsid identity for this execution path,
+	// or an explicit override). Unconfigured → never block Claude.
+	const apiKey = resolveApiKey({ cwd: input.cwd });
+	if (!apiKey) defer();
+
 	const event = input.hook_event_name; // "PermissionRequest" | "PreToolUse"
 	const toolName = input.tool_name ?? "";
 	const isQuestion = toolName === "AskUserQuestion";
 	const headers = {
-		Authorization: `Bearer ${NSOS_API_KEY}`,
+		Authorization: `Bearer ${apiKey}`,
 		"Content-Type": "application/json",
 	};
 

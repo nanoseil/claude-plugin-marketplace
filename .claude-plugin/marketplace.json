@@ -8,6 +8,11 @@
       "name": "nsos",
       "source": "./plugins/nsos-adapter",
       "description": "Nanoseil Operatng System adapter for Claude"
+    },
+    {
+      "name": "nsid",
+      "source": "./plugins/nsid",
+      "description": "Nanoseil Identity for Claude"
     }
-  ]}
-
+  ]
+}

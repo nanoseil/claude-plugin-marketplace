@@ -25,9 +25,13 @@
 // Keepalive: we send a "ping" text frame every ~30s; the server answers "pong"
 // without waking its handler — we ignore it.
 //
+// Auth: the NSOS credential is the Nanoseil Identity key issued by the nsid
+// plugin (resolved at runtime via lib/identity.mjs from the shared identity
+// store), or an explicit NSOS_API_KEY / user_config override.
+//
 // Config (env, set via the plugin's .mcp.json):
 //   NSOS_URL            base URL of the NSOS worker (default http://localhost:32999)
-//   NSOS_API_KEY        agent API key issued in the NSOS WebUI (required)
+//   NSOS_API_KEY        optional explicit key; otherwise the nsid identity is used
 //   NSOS_WS_PING        keepalive ping interval in ms (default 30000)
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -36,12 +40,17 @@ import {
 	CallToolRequestSchema,
 	ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { resolveApiKey } from "../lib/identity.mjs";
 
-const NSOS_URL = (process.env.NSOS_URL ?? "http://localhost:32999").replace(
-	/\/$/,
-	"",
-);
-const NSOS_API_KEY = process.env.NSOS_API_KEY ?? "";
+const NSOS_URL = (
+	process.env.NSOS_URL ??
+	process.env.CLAUDE_PLUGIN_OPTION_NSOS_URL ??
+	"http://localhost:32999"
+).replace(/\/$/, "");
+// The agent's NSOS credential: the Nanoseil Identity key issued by the nsid
+// plugin (or an explicit NSOS_API_KEY override). Resolved at runtime so the key
+// never has to be wired through static config.
+const NSOS_API_KEY = resolveApiKey();
 const PING_INTERVAL = Number(process.env.NSOS_WS_PING ?? "30000");
 // http(s)://host → ws(s)://host/api/agent/ws
 const WS_URL = `${NSOS_URL.replace(/^http/, "ws")}/api/agent/ws`;

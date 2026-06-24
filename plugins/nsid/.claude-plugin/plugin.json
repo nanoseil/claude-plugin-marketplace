@@ -1,0 +1,10 @@
+{
+  "name": "nsid",
+  "description": "Log in and get an identification from Nanoseil Identity",
+  "version": "0.1.0",
+  "author": {
+    "name": "Nanoseil",
+    "email": "m@nanoseil.com"
+  },
+  "userConfig": {}
+}
