@@ -1,12 +1,15 @@
 {
-    "name": "nsos",
-    "description": "Connect your agent to Nanoseil Operating System — file storage, semantic search, and canvas UI dispatch.",
-    "version": "0.1.0",
-    "author": {
-        "name": "Nanoseil",
-        "email": "m@nanoseil.com"
-    },
-    "userConfig": {
+  "name": "nsos",
+  "description": "Connect your agent to Nanoseil Operating System — file storage, semantic search, and canvas UI dispatch.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Nanoseil",
+    "email": "m@nanoseil.com"
+  },
+  "experimental": {
+    "monitors": "./monitors/monitors.json"
+  },
+  "userConfig": {
     "NSOS_URL": {
       "type": "string",
       "title": "API endpoint",

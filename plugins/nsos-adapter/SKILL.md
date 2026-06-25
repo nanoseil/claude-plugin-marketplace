@@ -59,31 +59,17 @@ Vectorize with a multilingual model, the index is kept in English:
 3. file_read(filename)          → get content
 ```
 
-## Receiving prompts from the WebUI (channel)
+## Receiving prompts from the WebUI
 
-The `nsos-channel` MCP server is a Claude Code **channel**. When an operator
-dispatches a prompt to this agent from the NSOS WebUI, it arrives in the session
-as:
-
-```
-<channel source="nsos" task_id="...">…the prompt…</channel>
-```
-
-When you receive one:
-
-1. Carry out the task using the NSOS tools above (and anything else available).
-2. Call the **`reply`** tool with the matching `task_id` and your result, so the
-   operator sees it back in the WebUI. Send exactly one reply per `task_id`.
-
-The channel holds a persistent WebSocket to the worker (`/api/agent/ws`); the
-connection itself is the agent's presence signal (connect = online, disconnect =
-offline). Prompts are pushed live over the socket, and on every (re)connect the
-channel drains `GET /api/dispatch/poll` once to pick up anything queued while it
-was offline. Replies stay HTTP (`POST /api/dispatch/reply`).
+Prompts dispatched to this agent from the NSOS WebUI are delivered by the
+**plugin monitor** described in *Receiving prompts (plugin monitor)* below. (The
+earlier Claude Code **channel** — the `nsos-channel` MCP server — has been
+removed; the monitor replaces it and needs no research-preview flag.)
 
 Authentication uses the agent's API key (`NSOS_API_KEY`), issued in the WebUI
-sidebar via "Add Agent". The same key authorizes both the HTTP tools server and
-the channel (sent as `Authorization: Bearer` on the WS upgrade request).
+sidebar via "Add Agent", resolved at runtime from the nsid identity
+(`lib/identity.mjs`). The same key authorizes the HTTP tools server (the `nsos`
+MCP proxy) and the monitor's WS subscription.
 
 ## Approving permissions / answering questions from the WebUI (hook)
 
@@ -114,6 +100,43 @@ Config (env, shared with `.mcp.json`): `NSOS_URL`, `NSOS_API_KEY`,
 
 The matching worker endpoints (`/api/approval`, `/api/approval/:id`, and the
 WebUI resolve UI) are owned by the NSOS worker, not this plugin.
+
+## Receiving prompts (plugin monitor)
+
+Dispatched prompts are delivered through a **plugin monitor** (requires Claude
+Code v2.1.105+), backed by `monitor/nsos-watch.mjs`. It holds a persistent WS to
+the worker (`/api/agent/ws`) and, on every (re)connect, drains
+`GET /api/dispatch/poll` once to pick up anything queued while offline — then,
+instead of a `claude/channel` notification, prints **one JSON line per task to
+stdout**, which the monitor mechanism turns into a conversation event. (This
+replaces the removed `nsos-channel` channel, which needed Claude Code v2.1.80+
+and the research-preview `--dangerously-load-development-channels` flag.)
+
+The monitor is declared in `monitors/monitors.json` (name `nsos-channel`,
+`when: "always"`), so Claude Code starts it automatically for the lifetime of
+the session whenever the plugin is active — no need to ask the agent to start
+watching. It runs unsandboxed at the same trust level as hooks and is skipped on
+hosts where the Monitor mechanism is unavailable. The declaration passes
+`NSOS_URL` from `user_config`; the API key is resolved at runtime from the nsid
+identity (`lib/identity.mjs`).
+
+- Events the watcher emits (each is one stdout line):
+  - `{"kind":"online", …}` — once, when the WS connects.
+  - `{"kind":"task","task_id":"…","prompt":"…"}` — per dispatched prompt. The
+    prompt is JSON-escaped, so a multi-line prompt is still a single event.
+  - `{"kind":"error","error":"unauthorized|no_api_key", …}` — actionable; the
+    watcher then exits (a silent reconnect loop on a bad key never recovers).
+
+Keepalive pings, ordinary reconnects, and transient drain failures go to stderr
+(Monitor records them in the output file but does **not** raise them as events).
+
+On a `task` event, carry it out and send the result back keyed by its `task_id`.
+
+> **Reply path — in transition.** Replies used to go through the `nsos-channel`
+> MCP `reply` tool (`POST /api/dispatch/reply`); that server has been removed and
+> reply is being folded into the **NSOS MCP** (the `nsos` server). Until that
+> tool lands, delivery is effectively read-only — note the `task_id` so a reply
+> can be sent once the NSOS-side tool is available.
 
 ## Notes
 

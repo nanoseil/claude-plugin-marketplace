@@ -1,0 +1,8 @@
+[
+  {
+    "name": "nsos-channel",
+    "description": "NSOS channel: one event per prompt dispatched from the WebUI",
+    "command": "\"${CLAUDE_PLUGIN_ROOT}/monitors/nsos-watch.mjs\"",
+    "when": "always"
+  }
+]
