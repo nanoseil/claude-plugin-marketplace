@@ -6,8 +6,7 @@
         "${CLAUDE_PLUGIN_ROOT}/mcp/nsos-proxy.mjs"
       ],
       "env": {
-        "NSOS_URL": "${user_config.NSOS_URL}",
-        "NSOS_API_KEY": "${user_config.NSOS_API_KEY}"
+        "NSOS_URL": "${user_config.NSOS_URL}"
       }
     },
     "nsos-channel": {
@@ -17,7 +16,7 @@
       ],
       "env": {
         "NSOS_URL": "${user_config.NSOS_URL}",
-        "NSOS_API_KEY": "${user_config.NSOS_API_KEY}"
+        "NSOS_API_KEY": "${NSOS_API_KEY}"
       }
     }
   }

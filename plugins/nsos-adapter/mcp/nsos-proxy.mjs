@@ -55,8 +55,8 @@ let closing = false;
 function shutdown() {
 	if (closing) return;
 	closing = true;
-	upstream.close().catch(() => {});
-	downstream.close().catch(() => {});
+	upstream.close().catch(() => { });
+	downstream.close().catch(() => { });
 }
 downstream.onclose = shutdown;
 upstream.onclose = shutdown;
