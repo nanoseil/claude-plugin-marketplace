@@ -47,7 +47,7 @@
 //   NSOS_WS_PING    keepalive ping interval in ms (default 30000)
 //   NSOS_DEDUP_MAX  recent-id de-dupe window size (default 1000)
 
-import { resolveApiKey } from "../lib/identity.mjs";
+import { resolveApiKey, resolveIdentity } from "../lib/identity.mjs";
 
 const NSOS_URL = (
 	process.env.NSOS_URL ??
@@ -79,6 +79,46 @@ function emit(obj) {
 // failures. Goes to the output file via stderr, never raised as an event.
 function note(msg) {
 	process.stderr.write(`[nsos-watch] ${msg}\n`);
+}
+
+// Terminal: NSOS rejected our credential (401). Emit an actionable event, then
+// exit — a silent reconnect loop on a 401 would never recover.
+//
+// Branch on whether an nsid identity is present. When it is, the key itself is
+// valid (the nsid plugin issued it) but NSOS still refuses us — almost always
+// because this agent has not been added to the operator's NSOS account yet. So
+// instead of the unhelpful "check NSOS_API_KEY", we ask the operator to register
+// the agent: open NSOS_URL, sign in with the identity's own email, and add this
+// agent there. Without an identity we fall back to the generic key hint.
+function emitAuthFailureAndExit() {
+	const identity = resolveIdentity();
+	const email = identity?.account?.email;
+	if (email) {
+		emit({
+			kind: "error",
+			error: "agent_not_registered",
+			nsos_url: NSOS_URL,
+			email,
+			// Phrased as an instruction the agent should relay to the user — this
+			// event is delivered to the agent, which then asks the operator to act.
+			message:
+				`NSOS rejected this agent's credential (401), but a Nanoseil Identity is ` +
+				`present (email: ${email}). The key is valid — this agent just hasn't been ` +
+				`added to your NSOS account yet, so it can't receive dispatched prompts.\n\n` +
+				`Ask the user to:\n` +
+				`  1. Open ${NSOS_URL} in a browser.\n` +
+				`  2. Sign in / register using their email: ${email}.\n` +
+				`  3. Add (authorize) this agent under that account.\n\n` +
+				`Once the agent is added, restart this Claude Code session to retry.`,
+		});
+	} else {
+		emit({
+			kind: "error",
+			error: "unauthorized",
+			message: "NSOS rejected the credential (401) — check NSOS_API_KEY.",
+		});
+	}
+	process.exit(1);
 }
 
 if (!NSOS_API_KEY) {
@@ -127,14 +167,7 @@ async function drainBacklog() {
 	});
 	if (!res.ok) {
 		if (res.status === 401) {
-			// Actionable terminal condition — the key is bad. Emit and stop; a
-			// silent reconnect loop on a 401 would never recover.
-			emit({
-				kind: "error",
-				error: "unauthorized",
-				message: "NSOS rejected the credential (401) — check NSOS_API_KEY.",
-			});
-			process.exit(1);
+			emitAuthFailureAndExit();
 		}
 		note(`backlog poll failed (${res.status}) — will retry on next connect`);
 		return;
@@ -170,10 +203,22 @@ function connect() {
 		// don't raise an event on every routine reconnect.
 		if (!announcedOnline) {
 			announcedOnline = true;
+			const identity = resolveIdentity();
+			const email = identity?.account?.email;
+			const accountId = identity?.account?.id;
+			let msg = `Watching NSOS channel for dispatched prompts.`;
+			if (email || accountId) {
+				const info = [];
+				if (email) info.push(`Email: ${email}`);
+				if (accountId) info.push(`ID: ${accountId}`);
+				msg += ` (Logged in as: ${info.join(", ")})`;
+			}
 			emit({
 				kind: "online",
-				message: `Watching NSOS channel at ${WS_URL} for dispatched prompts.`,
+				message: msg,
 				ts: new Date().toISOString(),
+				email: email ?? undefined,
+				accountId: accountId ?? undefined,
 			});
 		} else {
 			note("reconnected");
@@ -240,5 +285,15 @@ function scheduleReconnect() {
 		connect();
 	}, delay);
 }
+
+// Pre-flight auth check before opening the WS. An unregistered/bad credential
+// makes the WS upgrade fail with 401, which fires `error` (not `open`) — so the
+// open-time drainBacklog never runs and the loop would reconnect silently,
+// never surfacing the registration guidance. Probe over HTTP first: drainBacklog
+// both verifies the credential (calling emitAuthFailureAndExit on 401) and
+// delivers any queued backlog early. A transient failure here just falls through
+// to connect(), whose normal backoff retries. (The open-time drainBacklog re-runs
+// harmlessly — it's dedup-guarded and the backlog is already drained.)
+await drainBacklog().catch((err) => note(`preflight drain error: ${String(err)}`));
 
 connect();

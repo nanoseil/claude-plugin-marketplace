@@ -55,3 +55,21 @@ export function resolveApiKey({ cwd = process.cwd() } = {}) {
 	}
 	return "";
 }
+
+// Returns the identity object containing the account info, or null if none could be resolved.
+export function resolveIdentity({ cwd = process.cwd() } = {}) {
+	const files = [];
+	if (process.env.NSID_IDENTITY_FILE) files.push(process.env.NSID_IDENTITY_FILE);
+	files.push(join(IDENTITY_DIR, `${identityKey(cwd)}.json`));
+
+	for (const file of files) {
+		try {
+			const data = JSON.parse(readFileSync(file, "utf8"));
+			if (data?.account) return data;
+		} catch {
+			// missing/corrupt — try the next candidate
+		}
+	}
+	return null;
+}
+
