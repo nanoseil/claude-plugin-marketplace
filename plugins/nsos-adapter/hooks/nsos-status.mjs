@@ -13,6 +13,16 @@
 //                         lands — SessionEnd fires during process teardown, so
 //                         the request may not complete)
 //
+// NSOS_URL resolution: unlike MCP/LSP servers and monitors, hook subprocesses
+// do NOT get `CLAUDE_PLUGIN_OPTION_<KEY>` env vars injected by Claude Code, so
+// the plugin's configured NSOS_URL user_config value is not visible here. We
+// also can't pass it via hooks.json's `${user_config.NSOS_URL}` args
+// substitution: Claude Code throws a hard "Stop hook error" if the option
+// hasn't been explicitly set via `/plugin manage` (the declared `default` in
+// plugin.json does NOT count as "set" for that substitution), which is worse
+// than silently using a wrong URL. So this falls back to the production
+// default directly; NSOS_URL env var still wins for local/self-hosted setups.
+//
 // Flow: hook fires (session/cwd details on stdin) → POST /api/agent/status.
 // Fire-and-forget with a short timeout — this must never add noticeable
 // latency to a turn or block Claude on a slow/unreachable NSOS worker.
@@ -22,17 +32,14 @@
 // augments presence, never gates the agent's turn.
 //
 // Config (env, shared with the plugin's .mcp.json):
-//   NSOS_URL          base URL of the NSOS worker (default http://localhost:32999)
+//   NSOS_URL          base URL of the NSOS worker (default https://nsos.nanoseil.com)
 //   NSOS_API_KEY      optional explicit key; otherwise the nsid identity is used
 //   NSOS_STATUS       "off"/"0"/"false"/"no" disables status reporting (default on)
 //   NSOS_STATUS_TIMEOUT  request timeout in ms (default 3000)
 
 import { resolveApiKey } from "../lib/identity.mjs";
 
-const NSOS_URL = (process.env.NSOS_URL ?? process.env.CLAUDE_PLUGIN_OPTION_NSOS_URL ?? "http://localhost:32999").replace(
-	/\/$/,
-	"",
-);
+const NSOS_URL = (process.env.NSOS_URL ?? "https://nsos.nanoseil.com").replace(/\/$/, "");
 const REPORTING = (process.env.NSOS_STATUS ?? "on").toLowerCase();
 const TIMEOUT = Number(process.env.NSOS_STATUS_TIMEOUT ?? "3000");
 
