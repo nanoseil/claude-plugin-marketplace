@@ -1,5 +1,5 @@
 {
-  "description": "Route Claude Code tool-permission approvals (PermissionRequest) and AskUserQuestion prompts (PreToolUse) to the NSOS WebUI so a remote operator can approve/deny tool calls and answer questions. Defers to the normal flow if NSOS is unreachable or disabled (NSOS_APPROVAL=off).",
+  "description": "Route Claude Code tool-permission approvals (PermissionRequest) and AskUserQuestion prompts (PreToolUse) to the NSOS WebUI so a remote operator can approve/deny tool calls and answer questions. Also reports live agent status (running/online/offline) so the WebUI can show whether the agent is currently thinking. Defers to the normal flow if NSOS is unreachable or disabled (NSOS_APPROVAL=off / NSOS_STATUS=off).",
   "hooks": {
     "PermissionRequest": [
       {
@@ -25,6 +25,42 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/nsos-approval.mjs"],
             "timeout": 1800,
             "statusMessage": "Waiting for NSOS operator answer…"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/nsos-status.mjs", "running"],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/nsos-status.mjs", "online"],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/nsos-status.mjs", "offline"],
+            "timeout": 5
           }
         ]
       }
