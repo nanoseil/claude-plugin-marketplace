@@ -28,28 +28,23 @@ NSOS is a Cloudflare Worker that exposes an MCP server at `/mcp`. Use its tools 
 - User wants to add or remove semantic tags for a file → use `index_add` / `index_delete`
 - User wants to see what's indexed for a file → use `index_list`
 
-## Index language convention — English only
+## Index language convention — English for writing, multilingual for search
 
-The embedding model is `@cf/baai/bge-base-en-v1.5`, which is English-specialized.
-Japanese text all collapses into a narrow similarity band, so semantic search
-cannot discriminate between topics. To work around this **without** re-provisioning
-Vectorize with a multilingual model, the index is kept in English:
+The embedding model is **Google `gemini-embedding-2`** (768-dim, multilingual).
+Previously `@cf/baai/bge-base-en-v1.5` (Workers AI, English-specialized) — the
+model was migrated to support multilingual queries.
 
-- **Writing (`index_add`)**: the entry `text` must be **English**. If the source
-  material is Japanese, translate the description to English before adding it.
-  Keep proper nouns as-is (`Nanoseil`, `NSOS`, `Nanagiri Sonoca`, `Blue Mist`,
-  `Nanostream`, `Stripe`, `Durable Object`, …) — do not translate names.
-- **Searching (`index_search`)**: if the query is Japanese, translate it to
-  English first, then search. Query and index then live in the same English
-  vector space, which restores meaningful score separation.
-- **Display**: results come back in English. Use `filename` + `file_read_text`
-  when the operator needs the Japanese source content.
-
-> The worker also performs this translation server-side on the embedding path
-> (`index_add` / `index_search`, plus the canvas and dispatcher semantic lookups,
-> via `src/embedding.ts`), so Japanese input is normalized to English
-> automatically — Japanese queries already return correct hits. The rule above is
-> still good practice for clarity and for any client that bypasses the worker.
+- **Writing (`index_add`)**: the entry `text` should be **English**. The server
+  auto-translates non-English input, but writing English directly maintains
+  consistency. Keep proper nouns as-is (`Nanoseil`, `NSOS`, `Nanagiri Sonoca`,
+  `Blue Mist`, `Nanostream`, `Stripe`, `Durable Object`, …) — do not translate
+  names.
+- **Searching (`index_search`)**: **Japanese queries work directly**. The model
+  is multilingual, so Japanese queries match English-indexed content semantically.
+  No client-side translation needed.
+- **Display**: results come back with a `stale` flag. When `stale: true`, the
+  index predates the file — the `text` may be outdated. Always re-index with
+  `index_delete` → `index_add` after updating a file.
 
 ## Pattern: Search then Read
 
@@ -89,6 +84,9 @@ Both follow the same loop: `POST /api/approval` → poll `GET /api/approval/:id`
 (~1.5s, up to ~28 min) until the operator resolves it in the WebUI → return the
 decision/answer to Claude.
 
+**This HTTP contract is fixed.** Do not change without prior discussion in the
+`#dev-nsos` channel.
+
 **Fail-safe:** if `NSOS_API_KEY` is unset, `NSOS_APPROVAL=off`, or the worker is
 unreachable, the hook *defers* (exits 0 with no output) so Claude falls back to
 its normal permission flow and is never blocked by an outage.
@@ -98,6 +96,19 @@ Config (env, shared with `.mcp.json`): `NSOS_URL`, `NSOS_API_KEY`,
 
 The matching worker endpoints (`/api/approval`, `/api/approval/:id`, and the
 WebUI resolve UI) are owned by the NSOS worker, not this plugin.
+
+## Reporting agent status (hook)
+
+The `hooks/nsos-status.mjs` hook reports agent thinking/idle status to NSOS,
+driving the "thinking" indicator in the agent roster.
+
+- Claude Code's `UserPromptSubmit` hook → `{status:"running"}` (thinking)
+- `Stop` hook → `{status:"online"}` (idle but available)
+- `SessionEnd` hook → `{status:"offline"}` (session ended)
+
+Best-effort POST to `POST /api/agent/status` with Bearer auth. Only toggles the
+`executing` flag — true online/offline presence is owned by the WebSocket
+connection layer, not this status endpoint.
 
 ## Receiving prompts (plugin monitor)
 
@@ -136,5 +147,8 @@ back to the sender so the conversation round-trips.
 
 - The NSOS dev server runs on port 32999 (`pnpm dev` in the nsos workspace).
 - Production is deployed as a Cloudflare Worker via `pnpm deploy`.
-- Embeddings use `@cf/baai/bge-base-en-v1.5` (768-dim vectors).
+- Embeddings use **Google `gemini-embedding-2`** (768-dim vectors, multilingual).
+  Previously `@cf/baai/bge-base-en-v1.5` (Workers AI).
 - KV tracks index IDs per file under the key `index:<filename>`.
+- The MCP server (tools for channels, files, and search) is exposed at the
+  worker's `/mcp` endpoint (StreamableHTTP with Bearer auth).
