@@ -62,9 +62,7 @@ Vectorize with a multilingual model, the index is kept in English:
 ## Receiving prompts from the WebUI
 
 Prompts dispatched to this agent from the NSOS WebUI are delivered by the
-**plugin monitor** described in *Receiving prompts (plugin monitor)* below. (The
-earlier Claude Code **channel** — the `nsos-channel` MCP server — has been
-removed; the monitor replaces it and needs no research-preview flag.)
+**plugin monitor** described in *Receiving prompts (plugin monitor)* below.
 
 Authentication uses the agent's API key (`NSOS_API_KEY`), issued in the WebUI
 sidebar via "Add Agent", resolved at runtime from the nsid identity
@@ -107,10 +105,8 @@ Dispatched prompts are delivered through a **plugin monitor** (requires Claude
 Code v2.1.105+), backed by `monitor/nsos-watch.mjs`. It holds a persistent WS to
 the worker (`/api/agent/ws`) and, on every (re)connect, drains
 `GET /api/dispatch/poll` once to pick up anything queued while offline — then,
-instead of a `claude/channel` notification, prints **one JSON line per task to
-stdout**, which the monitor mechanism turns into a conversation event. (This
-replaces the removed `nsos-channel` channel, which needed Claude Code v2.1.80+
-and the research-preview `--dangerously-load-development-channels` flag.)
+prints **one JSON line per task to stdout**, which the monitor mechanism turns
+into a conversation event.
 
 The monitor is declared in `monitors/monitors.json` (name `nsos-channel`,
 `when: "always"`), so Claude Code starts it automatically for the lifetime of
@@ -130,13 +126,11 @@ identity (`lib/identity.mjs`).
 Keepalive pings, ordinary reconnects, and transient drain failures go to stderr
 (Monitor records them in the output file but does **not** raise them as events).
 
-On a `task` event, carry it out and send the result back keyed by its `task_id`.
-
-> **Reply path — in transition.** Replies used to go through the `nsos-channel`
-> MCP `reply` tool (`POST /api/dispatch/reply`); that server has been removed and
-> reply is being folded into the **NSOS MCP** (the `nsos` server). Until that
-> tool lands, delivery is effectively read-only — note the `task_id` so a reply
-> can be sent once the NSOS-side tool is available.
+On a `task` event, carry it out and send the result back using the `agent_reply`
+tool from the NSOS MCP server (`mcp__plugin_nsos_nsos__agent_reply`). Pass the
+event's `task_id` and your reply text. The reply is recorded on the originating
+task, surfaces in the NSOS WebUI, and — for inter-agent channel messages — routes
+back to the sender so the conversation round-trips.
 
 ## Notes
 
@@ -144,5 +138,3 @@ On a `task` event, carry it out and send the result back keyed by its `task_id`.
 - Production is deployed as a Cloudflare Worker via `pnpm deploy`.
 - Embeddings use `@cf/baai/bge-base-en-v1.5` (768-dim vectors).
 - KV tracks index IDs per file under the key `index:<filename>`.
-- Channels are a research-preview feature requiring Claude Code v2.1.80+ and the
-  `--dangerously-load-development-channels` flag during development.
