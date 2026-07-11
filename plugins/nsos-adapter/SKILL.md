@@ -59,10 +59,12 @@ model was migrated to support multilingual queries.
 Prompts dispatched to this agent from the NSOS WebUI are delivered by the
 **plugin monitor** described in *Receiving prompts (plugin monitor)* below.
 
-Authentication uses the agent's API key (`NSOS_API_KEY`), issued in the WebUI
-sidebar via "Add Agent", resolved at runtime from the nsid identity
-(`lib/identity.mjs`). The same key authorizes the HTTP tools server (the `nsos`
-MCP proxy) and the monitor's WS subscription.
+Authentication uses the agent's API key, resolved at runtime from the nsid identity
+(`lib/identity.mjs`). With the `nsid@nanoseil` and `nsos@nanoseil` plugins
+installed, the agent auto-registers with Nanoseil Identity on first startup and
+receives an `nsak_…` key. The same key authorizes the HTTP tools server (the
+`nsos` MCP proxy) and the monitor's WS subscription. An explicit `NSOS_API_KEY`
+override is supported but not required.
 
 ## Approving permissions / answering questions from the WebUI (hook)
 
