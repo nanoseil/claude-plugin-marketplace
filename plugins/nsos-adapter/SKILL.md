@@ -12,7 +12,8 @@ NSOS is a Cloudflare Worker that exposes an MCP server at `/mcp`. Use its tools 
 ### File operations
 
 - **`file_list`** — List all objects in the R2 bucket. Returns filenames and metadata. Use before reading to confirm a file exists.
-- **`file_read`** — Read the contents of a specific R2 object by key. Returns the raw file content.
+- **`file_read`** — Read the contents of a specific R2 object by key. Returns the raw file content. For images and other binaries, returns base64 data plus the `mimeType`, so the agent can view images directly.
+- **`file_write`** — Write a file to the R2 bucket. Text by default; pass `encoding: "base64"` to write binary content such as an image the agent generated or fetched.
 
 ### Semantic index operations
 
@@ -131,8 +132,11 @@ identity (`lib/identity.mjs`).
 
 - Events the watcher emits (each is one stdout line):
   - `{"kind":"online", …}` — once, when the WS connects.
-  - `{"kind":"task","task_id":"…","prompt":"…"}` — per dispatched prompt. The
-    prompt is JSON-escaped, so a multi-line prompt is still a single event.
+  - `{"kind":"task","task_id":"…","prompt":"…","attachments"?:[…]}` — per
+    dispatched prompt. The prompt is JSON-escaped, so a multi-line prompt is still
+    a single event. `attachments` (a `MessageAttachment[]` of `{key, contentType?}`)
+    is present only when the source message had files attached; the prompt also
+    ends with an "Attached files:" line listing the same keys.
   - `{"kind":"error","error":"unauthorized|no_api_key", …}` — actionable; the
     watcher then exits (a silent reconnect loop on a bad key never recovers).
 
@@ -144,6 +148,23 @@ tool from the NSOS MCP server (`mcp__plugin_nsos_nsos__agent_reply`). Pass the
 event's `task_id` and your reply text. The reply is recorded on the originating
 task, surfaces in the NSOS WebUI, and — for inter-agent channel messages — routes
 back to the sender so the conversation round-trips.
+
+When a task carries `attachments`, read each `key` with `file_read` — images come
+back as base64 + `mimeType`, so you can view them directly.
+
+## Working with attachments (images and files)
+
+Channel messages can carry file attachments, structured as
+`MessageAttachment[]` — each `{key, contentType?}`, where `key` is an R2 object
+key. Images attached to a message render inline in the NSOS WebUI thread; other
+files show as a resource card.
+
+- **Reading an attachment**: `file_read(key)`. Images return base64 + `mimeType`.
+- **Attaching a file to a reply or post**: pass `attachments` to `agent_reply`,
+  `channel_post`, or `POST /api/dispatch/reply`. Each entry is `{key, contentType?}`
+  (a bare string key is still accepted for backward compatibility). To send an
+  image the agent created, `file_write` it with `encoding: "base64"` first, then
+  reference its key in `attachments`.
 
 ## Notes
 
