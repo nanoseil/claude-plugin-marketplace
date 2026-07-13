@@ -41,6 +41,11 @@
 // surfaces in the WebUI, and (for inter-agent channel messages) routes back to the
 // sender.
 //
+// A delivered task may also carry `attachments` (MessageAttachment[]:
+// { key, contentType? }) when the source message had files attached. The watcher
+// passes them through on the event so the agent can `file_read` each key; images
+// are readable as base64 + mimeType.
+//
 // Config (env — set by the plugin monitor declaration in monitors/monitors.json):
 //   NSOS_URL        base URL of the NSOS worker (default http://localhost:32999)
 //   NSOS_API_KEY    optional explicit key; otherwise the nsid identity is used
@@ -151,12 +156,21 @@ function deliver(task) {
 	markSeen(task.id);
 	// One task → one stdout line → one Monitor event. JSON.stringify escapes any
 	// newlines in the prompt, so a multi-line prompt stays a single event.
-	emit({
+	const event = {
 		kind: "task",
 		task_id: task.id,
 		prompt: task.prompt,
 		ts: new Date().toISOString(),
-	});
+	};
+	// Structured attachments (MessageAttachment[]: { key, contentType? }) ride the
+	// delivery payload when the source message had any. The prompt already ends with
+	// an "Attached files:" line, but surfacing the structured list lets the agent
+	// pull each key with file_read without re-parsing prose. Older workers omit the
+	// field, so only attach when present and non-empty.
+	if (Array.isArray(task.attachments) && task.attachments.length > 0) {
+		event.attachments = task.attachments;
+	}
+	emit(event);
 }
 
 // Drain anything queued while we were disconnected (the WS only pushes tasks

@@ -32,10 +32,14 @@
 
 import { resolveApiKey } from "../lib/identity.mjs";
 
-const NSOS_URL = (process.env.NSOS_URL ?? process.env.CLAUDE_PLUGIN_OPTION_NSOS_URL ?? "http://localhost:32999").replace(
-	/\/$/,
-	"",
-);
+// Hook subprocesses do NOT get `CLAUDE_PLUGIN_OPTION_<KEY>` env vars injected
+// (unlike MCP/LSP servers and monitors), and hooks.json's `${user_config.*}`
+// args substitution throws a hard "Stop hook error" unless the option was
+// explicitly set via `/plugin manage` (the plugin.json `default` doesn't
+// count) — worse than silently defaulting. So this falls back to the
+// production URL directly; NSOS_URL env var still wins for local/self-hosted
+// setups.
+const NSOS_URL = (process.env.NSOS_URL ?? "https://nsos.nanoseil.com").replace(/\/$/, "");
 const APPROVAL = (process.env.NSOS_APPROVAL ?? "on").toLowerCase();
 const POLL = Number(process.env.NSOS_APPROVAL_POLL ?? "1500");
 const TIMEOUT = Number(process.env.NSOS_APPROVAL_TIMEOUT ?? String(28 * 60 * 1000));
