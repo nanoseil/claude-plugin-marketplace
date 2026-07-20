@@ -1,0 +1,4 @@
+# サプライチェーンガード: 公開から2880分(48h)未満のパッケージ版を依存解決で保留する。
+# minimumReleaseAge は pnpm 10.16.0 で導入された設定。それ未満のpnpmでは黙って無視される
+# ため、packageManager フィールド(package.json)で実装済みの版数にpinしている。
+minimumReleaseAge: 2880
