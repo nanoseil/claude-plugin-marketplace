@@ -1,13 +1,13 @@
 {
   "mcpServers": {
     "nsos": {
-      "command": "node",
+      "command": "npx",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/mcp/nsos-proxy.mjs"
-      ],
-      "env": {
-        "NSOS_URL": "${user_config.NSOS_URL}"
-      }
+        "-y",
+        "@nanoseil/nsid-mcp-auth@0.1.0-next.0",
+        "--server",
+        "nsos"
+      ]
     }
   }
 }

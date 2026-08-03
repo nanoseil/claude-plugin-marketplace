@@ -18,8 +18,8 @@
     },
     "NSOS_API_KEY": {
       "type": "string",
-      "title": "API token",
-      "description": "API authentication token",
+      "title": "Legacy hook API token",
+      "description": "Optional legacy status/approval override; the MCP broker never reads this value",
       "sensitive": true
     }
   }
