@@ -1,0 +1,33 @@
+name: plugin-contract
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          find plugins -type f -name '*.mjs' -print0 | xargs -0 -n1 node --check
+      - name: Check manifests and broker contract
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          for (const file of ['.claude-plugin/marketplace.json', 'plugins/nsid/.claude-plugin/plugin.json', 'plugins/nsos-adapter/.claude-plugin/plugin.json', 'plugins/nsos-adapter/.mcp.json']) JSON.parse(fs.readFileSync(file, 'utf8'));
+          const mcp = JSON.parse(fs.readFileSync('plugins/nsos-adapter/.mcp.json', 'utf8')).mcpServers.nsos;
+          if (mcp.command !== 'npx' || JSON.stringify(mcp.args) !== JSON.stringify(['-y', '@nanoseil/nsid-mcp-auth@0.1.0-next.0', '--server', 'nsos'])) throw new Error('unexpected MCP broker entry');
+          if ('env' in mcp) throw new Error('MCP entry must not carry credential or URL overrides');
+          NODE
+      - name: Reject credential-shaped artifacts
+        run: |
+          ! rg -n 'nsak_[A-Za-z0-9_-]+\.' plugins/nsos-adapter/.mcp.json plugins/nsid/hooks/nsid-login.mjs
+          ! rg -n 'apiKey|NSOS_API_KEY' plugins/nsid/hooks/nsid-login.mjs
