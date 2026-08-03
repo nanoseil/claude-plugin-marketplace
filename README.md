@@ -42,9 +42,11 @@ The `nsos` plugin exposes these settings (`userConfig`):
 The `nsos` plugin wires the agent to NSOS through four mechanisms, all
 authenticated with the Nanoseil Identity API key (`nsak_…`):
 
-- **MCP server** (`mcp/nsos-proxy.mjs`) — a stdio↔HTTP bridge to the worker's
-  `/mcp` endpoint, exposing tools for file storage, semantic index, and channel
-  messaging. It injects the API key resolved at runtime from the nsid identity.
+- **MCP server** (`.mcp.json`) — invokes the pinned
+  `@nanoseil/nsid-mcp-auth@0.1.0-next.0` stdio broker through `npx`. The broker
+  forwards MCP to the exact NSOS production endpoint and injects the key only
+  after selecting the cwd-derived identity; Claude configuration contains no
+  credential.
 - **Plugin monitor** (`monitors/nsos-watch.mjs`) — holds a persistent WebSocket
   to the worker and delivers prompts dispatched from the WebUI as conversation
   events.
@@ -54,10 +56,13 @@ authenticated with the Nanoseil Identity API key (`nsak_…`):
 - **Status hook** (`hooks/nsos-status.mjs`) — reports the agent's
   running/online/offline status so the WebUI roster shows whether it is thinking.
 
-The `nsid` plugin runs once on `SessionStart`: it registers the agent with
-Nanoseil Identity (or reuses a stored identity), stores the secret key outside
+The `nsid` plugin runs once on `SessionStart` and invokes the pinned
+`nsid-mcp-auth identity create` command in the Claude working directory. The
+broker reuses or creates the cwd-derived record, stores the secret key outside
 the project tree (`~/.nanoseil/agent/identities/`, mode 0600), and surfaces only
-the public account id/username to the model — the key is never exposed to Claude.
+the public account id to the model — the key is never exposed to Claude. The
+MCP server itself is the same pinned broker, so direct and plugin launches use
+the same identity-selection contract.
 
 For agent-facing usage details (tools, attachments, semantic index conventions),
 see [`plugins/nsos-adapter/SKILL.md`](plugins/nsos-adapter/SKILL.md).
@@ -68,8 +73,8 @@ see [`plugins/nsos-adapter/SKILL.md`](plugins/nsos-adapter/SKILL.md).
 .claude-plugin/marketplace.json   Marketplace manifest (lists the plugins)
 plugins/
   nsos-adapter/                   The nsos plugin
-    .mcp.json                     MCP server declaration
-    mcp/nsos-proxy.mjs            stdio↔HTTP MCP bridge
+    .mcp.json                     Pinned nsid-mcp-auth broker declaration
+    mcp/nsos-proxy.mjs            Local rollback bridge (not the published path)
     monitors/nsos-watch.mjs       WebUI dispatch monitor
     hooks/                        Approval + status hooks
     lib/identity.mjs              Runtime API-key resolution

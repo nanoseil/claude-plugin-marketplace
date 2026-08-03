@@ -15,24 +15,35 @@
 // nsid's hook.
 //
 // Resolution order:
-//   1. An explicit override key — NSOS_API_KEY, or the user_config value Claude
-//      Code exports to plugin subprocesses as CLAUDE_PLUGIN_OPTION_NSOS_API_KEY.
-//   2. NSID_IDENTITY_FILE env — explicit path to an identity file.
-//   3. The nsid identity file for the current cwd, in the shared directory.
+//   1. An explicit NSOS_API_KEY environment override for legacy status/approval
+//      integrations only. The MCP entry point does not consume it.
+//   2. The cwd-derived identity file in the canonical shared directory.
+// Arbitrary identity-file/root overrides are intentionally unsupported.
 
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 // MUST stay in sync with nsid's hook.
-const IDENTITY_DIR =
-	process.env.NANOSEIL_IDENTITY_DIR ??
-	join(homedir(), ".nanoseil", "agent", "identities");
+const IDENTITY_DIR = join(homedir(), ".nanoseil", "agent", "identities");
+const API_KEY_RE = /^nsak_[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9._~-]{16,512}$/;
 
 // MUST stay in sync with nsid's hook: createHash("sha256").update(cwd)…slice(0,32).
 function identityKey(cwd) {
 	return createHash("sha256").update(cwd).digest("hex").slice(0, 32);
+}
+
+function readSecure(file) {
+	const directory = lstatSync(IDENTITY_DIR);
+	const entry = lstatSync(file);
+	if (!directory.isDirectory() || directory.isSymbolicLink() || (directory.mode & 0o777) !== 0o700) return null;
+	if (!entry.isFile() || entry.isSymbolicLink() || (entry.mode & 0o777) !== 0o600) return null;
+	if (typeof process.getuid === "function" && (directory.uid !== process.getuid() || entry.uid !== process.getuid())) return null;
+	const data = JSON.parse(readFileSync(file, "utf8"));
+	if (!data || typeof data !== "object" || !data.account || typeof data.account.id !== "string" ||
+		typeof data.apiKey !== "string" || !API_KEY_RE.test(data.apiKey)) return null;
+	return data;
 }
 
 // Returns the API key string, or "" if none could be resolved.
@@ -41,35 +52,14 @@ export function resolveApiKey({ cwd = process.cwd() } = {}) {
 		process.env.NSOS_API_KEY ?? process.env.CLAUDE_PLUGIN_OPTION_NSOS_API_KEY;
 	if (override && override.trim()) return override.trim();
 
-	const files = [];
-	if (process.env.NSID_IDENTITY_FILE) files.push(process.env.NSID_IDENTITY_FILE);
-	files.push(join(IDENTITY_DIR, `${identityKey(cwd)}.json`));
-
-	for (const file of files) {
-		try {
-			const data = JSON.parse(readFileSync(file, "utf8"));
-			if (data?.apiKey && typeof data.apiKey === "string") return data.apiKey;
-		} catch {
-			// missing/corrupt — try the next candidate
-		}
-	}
+	const file = join(IDENTITY_DIR, `${identityKey(typeof cwd === "string" && cwd ? cwd : process.cwd())}.json`);
+	try { return readSecure(file)?.apiKey ?? ""; } catch { /* fail closed */ }
 	return "";
 }
 
 // Returns the identity object containing the account info, or null if none could be resolved.
 export function resolveIdentity({ cwd = process.cwd() } = {}) {
-	const files = [];
-	if (process.env.NSID_IDENTITY_FILE) files.push(process.env.NSID_IDENTITY_FILE);
-	files.push(join(IDENTITY_DIR, `${identityKey(cwd)}.json`));
-
-	for (const file of files) {
-		try {
-			const data = JSON.parse(readFileSync(file, "utf8"));
-			if (data?.account) return data;
-		} catch {
-			// missing/corrupt — try the next candidate
-		}
-	}
+	const file = join(IDENTITY_DIR, `${identityKey(typeof cwd === "string" && cwd ? cwd : process.cwd())}.json`);
+	try { return readSecure(file); } catch { /* fail closed */ }
 	return null;
 }
-
