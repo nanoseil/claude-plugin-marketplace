@@ -24,7 +24,7 @@ jobs:
           const fs = require('node:fs');
           for (const file of ['.claude-plugin/marketplace.json', 'plugins/nsid/.claude-plugin/plugin.json', 'plugins/nsos-adapter/.claude-plugin/plugin.json', 'plugins/nsos-adapter/.mcp.json']) JSON.parse(fs.readFileSync(file, 'utf8'));
           const mcp = JSON.parse(fs.readFileSync('plugins/nsos-adapter/.mcp.json', 'utf8')).mcpServers.nsos;
-          if (mcp.command !== 'npx' || JSON.stringify(mcp.args) !== JSON.stringify(['-y', '@nanoseil/nsid-mcp-auth@0.1.0-next.0', '--server', 'nsos'])) throw new Error('unexpected MCP broker entry');
+          if (mcp.command !== 'npx' || JSON.stringify(mcp.args) !== JSON.stringify(['-y', '@nanoseil/nsid-mcp-auth@0.1.0-next.1', '--server', 'nsos'])) throw new Error('unexpected MCP broker entry');
           if ('env' in mcp) throw new Error('MCP entry must not carry credential or URL overrides');
           NODE
       - name: Reject credential-shaped artifacts
