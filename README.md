@@ -43,7 +43,7 @@ The `nsos` plugin wires the agent to NSOS through four mechanisms, all
 authenticated with the Nanoseil Identity API key (`nsak_…`):
 
 - **MCP server** (`.mcp.json`) — invokes the pinned
-  `@nanoseil/nsid-mcp-auth@0.1.0-next.0` stdio broker through `npx`. The broker
+  `@nanoseil/nsid-mcp-auth@0.1.0-next.1` stdio broker through `npx`. The broker
   forwards MCP to the exact NSOS production endpoint and injects the key only
   after selecting the cwd-derived identity; Claude configuration contains no
   credential.

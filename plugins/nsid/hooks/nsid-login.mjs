@@ -8,7 +8,7 @@
 
 import { spawnSync } from "node:child_process";
 
-const BROKER = "@nanoseil/nsid-mcp-auth@0.1.0-next.0";
+const BROKER = "@nanoseil/nsid-mcp-auth@0.1.0-next.1";
 const LOGIN = (process.env.NSID_LOGIN ?? "on").toLowerCase();
 
 function defer() {
